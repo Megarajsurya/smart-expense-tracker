@@ -1,0 +1,7 @@
+{
+  "name": "smart-expense-tracker",
+  "private": true,
+  "scripts": {
+    "dev": "npm --prefix server run dev"
+  }
+}
