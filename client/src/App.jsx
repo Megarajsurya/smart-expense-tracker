@@ -7,30 +7,41 @@ import TransactionList from './components/TransactionList';
 import Charts from './components/Charts';
 import BudgetAlert from './components/BudgetAlert';
 import Reports from './components/Reports';
-import { createTransaction } from './services/api';
+import { createTransaction, getTransactions, deleteTransaction } from './services/api';
 import { getBudgetSettings, saveBudgetSettings } from './services/budgetApi';
+
+const escapeHtml = value => String(value ?? '').replace(/[&<>"']/g, char => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[char]);
 
 function App() {
   const [transactions, setTransactions] = useState([]);
   const [status, setStatus] = useState({ type: '', text: '' });
-  const [budget, setBudget] = useState(50000);
+  const [budget, setBudget] = useState(0);
   const [monthlyRevenue, setMonthlyRevenue] = useState(0);
 
-  useEffect(() => {
-    const loadBudget = async () => {
-      try {
-        const result = await getBudgetSettings();
-        if (result?.data) {
-          setBudget(Number(result.data.monthlyBudget || 0));
-          setMonthlyRevenue(Number(result.data.monthlyRevenue || 0));
-        }
-      } catch (error) {
-        console.error(error);
-      }
-    };
+  const [loading, setLoading] = useState(true);
+  const [loadAttempt, setLoadAttempt] = useState(0);
 
-    loadBudget();
-  }, []);
+  useEffect(() => {
+    let active = true;
+    Promise.all([getTransactions(), getBudgetSettings()])
+      .then(([transactionResult, budgetResult]) => {
+        if (!active) return;
+        setTransactions(transactionResult.data || []);
+        setBudget(Number(budgetResult.data?.monthlyBudget || 0));
+        setMonthlyRevenue(Number(budgetResult.data?.monthlyRevenue || 0));
+        setStatus({ type: '', text: '' });
+        setLoading(false);
+      })
+      .catch(error => {
+        if (active) {
+          setStatus({ type: 'error', text: error.message });
+          setLoading(false);
+        }
+      });
+    return () => { active = false; };
+  }, [loadAttempt]);
+
+  const retry = () => { setLoading(true); setLoadAttempt(n => n + 1); };
 
   const summary = useMemo(() => {
     const income = transactions
@@ -54,10 +65,27 @@ function App() {
       const newTransaction = response.data;
       setTransactions((prev) => [newTransaction, ...prev]);
       setStatus({ type: 'success', text: response.message || 'Transaction added successfully.' });
+      return true;
     } catch (error) {
       setStatus({ type: 'error', text: error.message || 'Unable to add transaction.' });
+      return false;
     }
   };
+
+  const handleDelete = async (id) => {
+    if (!window.confirm('Delete this transaction?')) return;
+    try {
+      await deleteTransaction(id);
+      setTransactions(prev => prev.filter(item => item._id !== id));
+      setStatus({ type: 'success', text: 'Transaction deleted.' });
+    } catch (error) {
+      setStatus({ type: 'error', text: error.message });
+    }
+  };
+
+  const monthKey = new Date().toISOString().slice(0, 7);
+  const monthSpent = transactions.filter(item => item.type === 'expense' && String(item.date).slice(0, 7) === monthKey)
+    .reduce((total, item) => total + Number(item.amount), 0);
 
   const handleExport = async () => {
     const pdfWindow = window.open('', '_blank', 'width=800,height=600');
@@ -68,8 +96,7 @@ function App() {
     const balance = summary.balance.toLocaleString('en-IN');
 
     const rows = transactions
-      .slice(0, 8)
-      .map((item) => `<tr><td>${item.title}</td><td>${item.category}</td><td>${item.type}</td><td>${Number(item.amount).toLocaleString('en-IN')}</td></tr>`)
+      .map((item) => `<tr><td>${escapeHtml(item.title)}</td><td>${escapeHtml(item.category)}</td><td>${escapeHtml(item.type)}</td><td>${Number(item.amount).toLocaleString('en-IN')}</td></tr>`)
       .join('');
 
     pdfWindow.document.write(`
@@ -95,10 +122,10 @@ function App() {
   };
 
   const handleBudgetChange = async (nextBudget, nextRevenue) => {
-    setBudget(nextBudget);
-    setMonthlyRevenue(nextRevenue);
     try {
       await saveBudgetSettings({ monthlyRevenue: nextRevenue, monthlyBudget: nextBudget });
+      setBudget(nextBudget);
+      setMonthlyRevenue(nextRevenue);
       setStatus({ type: 'success', text: 'Budget settings saved.' });
     } catch (error) {
       setStatus({ type: 'error', text: error.message || 'Unable to save budget settings.' });
@@ -108,25 +135,30 @@ function App() {
   return (
     <div className="app-shell">
       <Header onExport={handleExport} />
+      <p className="empty-state" style={{ padding: "0 12px" }}>Private browser demo: your entries remain in this browser. Clearing site data loses access. Do not enter sensitive financial information.</p>
+      {loading ? <p role="status">Connecting to the backend…</p> : null}
+      {status.type === "error" ? <button type="button" className="primary-btn" onClick={retry}>Retry connection</button> : null}
 
       <main className="dashboard-grid">
         <SummaryCards balance={summary.balance} income={summary.income} expenses={summary.expenses} />
 
         <div className="content-grid">
           <div className="left-column">
-            <TransactionForm onSubmit={handleSubmit} status={status} />
+            <TransactionForm onSubmit={handleSubmit} status={status} loading={loading} />
             <BudgetAlert
+              key={`${budget}-${monthlyRevenue}`}
               budget={budget}
               monthlyRevenue={monthlyRevenue}
-              spent={summary.expenses}
+              spent={monthSpent}
+              loading={loading}
               onBudgetChange={(nextBudget, nextRevenue) => handleBudgetChange(nextBudget, nextRevenue)}
             />
           </div>
 
           <div className="right-column">
-            <TransactionList transactions={transactions} />
-            <Charts />
-            <Reports />
+            <TransactionList transactions={transactions} onDelete={handleDelete} />
+            <Charts transactions={transactions} summary={summary} />
+            <Reports transactions={transactions} />
           </div>
         </div>
       </main>

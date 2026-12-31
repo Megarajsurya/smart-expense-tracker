@@ -12,21 +12,15 @@ import {
   Legend,
 } from 'recharts';
 
-const incomeVsExpenseData = [
-  { name: 'Income', value: 50000 },
-  { name: 'Expense', value: 32000 },
-];
-
-const categoryData = [
-  { name: 'Food', value: 12000 },
-  { name: 'Bills', value: 9000 },
-  { name: 'Shopping', value: 7000 },
-  { name: 'Travel', value: 4000 },
-];
-
 const COLORS = ['#16a34a', '#ef4444', '#3b82f6', '#f59e0b'];
 
-const Charts = () => {
+const Charts = ({ transactions, summary }) => {
+  const incomeVsExpenseData = [{ name: 'Income', value: summary.income }, { name: 'Expense', value: summary.expenses }];
+  const grouped = new Map();
+  for (const item of transactions) {
+    if (item.type === 'expense') grouped.set(item.category, (grouped.get(item.category) || 0) + Number(item.amount));
+  }
+  const categoryData = Array.from(grouped, ([name, value]) => ({ name, value }));
   return (
     <section className="card" id="reports">
       <div className="section-heading">
@@ -50,7 +44,7 @@ const Charts = () => {
 
         <div className="chart-card">
           <h4>Category Spending</h4>
-          <ResponsiveContainer width="100%" height={240}>
+          {categoryData.length === 0 ? <p className="empty-state">No expenses yet.</p> : <ResponsiveContainer width="100%" height={240}>
             <PieChart>
               <Pie data={categoryData} dataKey="value" nameKey="name" outerRadius={90} fill="#8884d8">
                 {categoryData.map((entry, index) => (
@@ -60,7 +54,7 @@ const Charts = () => {
               <Tooltip />
               <Legend />
             </PieChart>
-          </ResponsiveContainer>
+          </ResponsiveContainer>}
         </div>
       </div>
     </section>

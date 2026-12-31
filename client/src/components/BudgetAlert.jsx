@@ -1,11 +1,11 @@
 import { useState } from 'react';
 
-const BudgetAlert = ({ budget, monthlyRevenue, spent, onBudgetChange }) => {
+const BudgetAlert = ({ budget, monthlyRevenue, spent, onBudgetChange, loading }) => {
   const [localBudget, setLocalBudget] = useState(budget || 0);
   const [localRevenue, setLocalRevenue] = useState(monthlyRevenue || 0);
 
   const remaining = Math.max(localBudget - spent, 0);
-  const warning = spent >= localBudget * 0.9;
+  const warning = localBudget > 0 && spent >= localBudget * 0.9;
 
   const handleSave = () => {
     onBudgetChange(Number(localBudget || 0), Number(localRevenue || 0));
@@ -39,7 +39,7 @@ const BudgetAlert = ({ budget, monthlyRevenue, spent, onBudgetChange }) => {
         />
       </label>
 
-      <button className="primary-btn save-budget-btn" type="button" onClick={handleSave}>
+      <button className="primary-btn save-budget-btn" type="button" disabled={loading} onClick={handleSave}>
         Save Budget
       </button>
 

@@ -11,8 +11,9 @@ const initialState = {
 
 const categoryOptions = ['Food', 'Transport', 'Bills', 'Shopping', 'Salary', 'Health', 'Education', 'Other'];
 
-const TransactionForm = ({ onSubmit, status }) => {
+const TransactionForm = ({ onSubmit, status, loading }) => {
   const [formData, setFormData] = useState(initialState);
+  const [saving, setSaving] = useState(false);
 
   const handleChange = (event) => {
     const { name, value } = event.target;
@@ -35,8 +36,10 @@ const TransactionForm = ({ onSubmit, status }) => {
       return;
     }
 
-    await onSubmit(payload);
-    setFormData({ ...initialState, date: new Date().toISOString().split('T')[0] });
+    setSaving(true);
+    try {
+      if (await onSubmit(payload)) setFormData({ ...initialState, date: new Date().toISOString().split('T')[0] });
+    } finally { setSaving(false); }
   };
 
   return (
@@ -53,7 +56,7 @@ const TransactionForm = ({ onSubmit, status }) => {
 
         <label>
           Amount
-          <input name="amount" type="number" min="0" step="0.01" value={formData.amount} onChange={handleChange} required placeholder="0" />
+          <input name="amount" type="number" min="0.01" step="0.01" value={formData.amount} onChange={handleChange} required placeholder="0" />
         </label>
 
         <label>
@@ -85,8 +88,8 @@ const TransactionForm = ({ onSubmit, status }) => {
           <input name="date" type="date" value={formData.date} onChange={handleChange} />
         </label>
 
-        <button type="submit" className="primary-btn">
-          Add Transaction
+        <button type="submit" className="primary-btn" disabled={loading || saving}>
+          {saving ? 'Saving…' : 'Add Transaction'}
         </button>
       </form>
 

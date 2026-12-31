@@ -1,19 +1,4 @@
-const API_BASE_URL = 'http://localhost:5000/api/transactions';
-
-export const createTransaction = async (payload) => {
-  const response = await fetch(API_BASE_URL, {
-    method: 'POST',
-    headers: {
-      'Content-Type': 'application/json',
-    },
-    body: JSON.stringify(payload),
-  });
-
-  const data = await response.json();
-
-  if (!response.ok) {
-    throw new Error(data.message || 'Unable to add transaction.');
-  }
-
-  return data;
-};
+import { request } from './http';
+export const getTransactions = () => request('/api/transactions');
+export const createTransaction = payload => request('/api/transactions', { method: 'POST', body: JSON.stringify(payload) });
+export const deleteTransaction = id => request('/api/transactions/' + encodeURIComponent(id), { method: 'DELETE' });

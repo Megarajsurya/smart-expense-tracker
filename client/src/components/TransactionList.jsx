@@ -2,7 +2,7 @@ const formatCurrency = (value) =>
   new Intl.NumberFormat('en-IN', {
     style: 'currency',
     currency: 'INR',
-    maximumFractionDigits: 0,
+    maximumFractionDigits: 2,
   }).format(value);
 
 const formatDate = (value) => {
@@ -12,7 +12,7 @@ const formatDate = (value) => {
   return date.toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' });
 };
 
-const TransactionList = ({ transactions }) => {
+const TransactionList = ({ transactions, onDelete }) => {
   return (
     <section className="card" id="transactions">
       <div className="section-heading">
@@ -34,6 +34,7 @@ const TransactionList = ({ transactions }) => {
                 <span className={`amount-pill ${transaction.type === 'income' ? 'income' : 'expense'}`}>
                   {transaction.type === 'income' ? '+' : '-'}{formatCurrency(Number(transaction.amount))}
                 </span>
+                <button type="button" onClick={() => onDelete(transaction._id)} aria-label={'Delete ' + transaction.title}>Delete</button>
               </div>
             </div>
           ))}

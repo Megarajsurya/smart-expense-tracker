@@ -2,6 +2,7 @@ const mongoose = require("mongoose");
 
 const transactionSchema = new mongoose.Schema(
   {
+    owner: { type: String, required: true, index: true, select: false },
     title: {
       type: String,
       required: true,
@@ -11,6 +12,7 @@ const transactionSchema = new mongoose.Schema(
     amount: {
       type: Number,
       required: true,
+      min: 0.01,
     },
 
     type: {
